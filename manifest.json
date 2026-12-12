@@ -1,0 +1,13 @@
+{
+  "name": "하루연금 — 노후 시간·자산 장부",
+  "short_name": "하루연금",
+  "description": "하루의 시간을 기록하면 노후 자산이 되는 장부.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF6EC",
+  "theme_color": "#FAF6EC",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

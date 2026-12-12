@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하루연금</title>
+<meta name="description" content="하루의 시간을 기록하면 노후 자산이 되는 장부. 시간기록·포트폴리오·타임박스·레포트.">
+<meta name="theme-color" content="#FAF6EC">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=20261212a">
+</head>
+<body class="font-gaegu">
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 48 48" fill="none" stroke="#1D1C19" stroke-width="2" stroke-linecap="round">
+      <circle cx="24" cy="26" r="15"/>
+      <path d="M17 21v3M31 21v3M18 31c2 2.2 4 3.2 6 3.2s4-1 6-3.2"/>
+      <path d="M9 8c2-3 5-4 8-3M39 8c-2-3-5-4-8-3"/>
+    </svg>
+    <div>
+      <b>하루연금</b>
+      <div class="sub">time &amp; asset ledger</div>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button data-view="ledger" class="on">장부</button>
+    <button data-view="portfolio">포트폴리오</button>
+    <button data-view="timebox">타임박스</button>
+    <button data-view="report">레포트</button>
+  </nav>
+
+  <div class="top-right">
+    <button class="icon-btn" id="btn-settings" title="나의 계정">⚙</button>
+  </div>
+</header>
+
+<main>
+  <!-- ══════════ 장부(홈) ══════════ -->
+  <section id="view-ledger" class="view on">
+    <div class="diary">
+      <!-- 좌: 오늘의 시간기록 -->
+      <div class="col col-left">
+        <div class="card">
+          <div class="card-head">
+            <h3>시간 사용 내역</h3>
+            <span class="small" id="d-total">총 기록 0분</span>
+            <div class="nav sp" style="display:flex;gap:4px">
+              <button class="navbtn" data-nav="-1">‹</button>
+              <button class="navbtn" data-nav="today" style="width:auto;padding:0 8px;font-size:11px">오늘</button>
+              <button class="navbtn" data-nav="1">›</button>
+            </div>
+          </div>
+          <div class="datebar">
+            <div class="d hand" id="d-date">—</div>
+            <div class="w" id="d-week"></div>
+          </div>
+          <div class="sumline">
+            <span class="big" id="d-net">0원</span>
+            <span class="muted">오늘의 행동 가치</span>
+            <span class="val" id="d-plus">+0원</span>
+          </div>
+          <div class="timeline" id="d-list"></div>
+          <button class="ghost" id="d-add">+ 시간 기록</button>
+        </div>
+      </div>
+
+      <!-- 중앙: 포트폴리오 · 오늘의 행동 · 목표 -->
+      <div class="col col-center">
+        <div class="card">
+          <div class="card-head"><h3>노후 준비 포트폴리오</h3><span class="small">누르면 행동을 관리해요</span></div>
+          <div class="pf-btns" id="pf-btns"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>오늘의 행동</h3>
+            <span class="small" id="d-todocount"></span>
+          </div>
+          <div class="ring-wrap">
+            <div class="ring" id="d-ring" style="--p:0%">
+              <div style="position:relative;text-align:center">
+                <span id="d-ringnum">0%</span>
+                <small>완료</small>
+              </div>
+            </div>
+            <div style="flex:1;font-size:12.5px;line-height:1.65">
+              오늘 하려던 행동을 체크하세요.<br>
+              <span style="color:var(--muted);font-size:11.5px">체크한 만큼 링이 채워지고, 기록할 때 목록으로 나옵니다.</span>
+            </div>
+          </div>
+          <ul class="todos" id="d-todos"></ul>
+          <div class="addrow">
+            <input id="d-todoinput" type="text" placeholder="오늘 할 행동 추가" autocomplete="off">
+            <button id="d-todoadd">추가</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>노후 준비 현황</h3>
+            <span class="small">이번 달 쌓은 자산</span>
+          </div>
+          <div id="d-wealth"></div>
+        </div>
+      </div>
+
+      <!-- 우: 캘린더 · 매일하기 -->
+      <div class="col col-right">
+        <div class="card calendar-card">
+          <div class="cal-head">
+            <div class="m hand" id="cal-m"></div>
+            <div class="nav">
+              <button class="navbtn" id="cal-prev">‹</button>
+              <button class="navbtn" id="cal-next">›</button>
+            </div>
+          </div>
+          <div class="cal" id="cal"></div>
+          <div class="divider"></div>
+          <div class="card-head" style="margin-bottom:4px">
+            <h3>매일하기</h3>
+            <span class="small">연속 일수</span>
+            <button class="linkish sp" id="d-routineadd">+ 루틴</button>
+          </div>
+          <div id="d-routines"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>이번 주</h3><span class="small">월요일부터</span></div>
+          <div id="d-weeksum"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 포트폴리오 ══════════ -->
+  <section id="view-portfolio" class="view">
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-head" style="margin-bottom:10px">
+        <h3>노후 준비 포트폴리오</h3>
+        <span class="small">행동을 정하고, 기록으로 채웁니다</span>
+        <button class="linkish sp" id="act-add-toggle">+ 행동 추가</button>
+      </div>
+      <div class="pf-tabs" id="pf-tabs"></div>
+      <div id="act-form"></div>
+    </div>
+
+    <div class="rep2" style="margin-top:0">
+      <div class="card">
+        <div class="card-head"><h3 id="pf-title">자산</h3><span class="small" id="pf-desc"></span></div>
+        <div id="pf-goal"></div>
+        <div id="pf-actions" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>이번 주 기록</h3><span class="small" id="pf-week-label"></span></div>
+        <div id="pf-recs"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 타임박스 ══════════ -->
+  <section id="view-timebox" class="view">
+    <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="m hand" style="font-size:22px">주간 타임박스</div>
+      <span class="small" id="tb-range" style="font-size:12px;color:var(--muted)"></span>
+      <div class="nav" style="margin-left:auto;display:flex;gap:6px">
+        <button class="navbtn" id="tb-prev">‹</button>
+        <button class="navbtn" id="tb-today" style="width:auto;padding:0 10px;font-size:11px">이번 주</button>
+        <button class="navbtn" id="tb-next">›</button>
+      </div>
+    </div>
+    <div class="tb-wrap">
+      <div class="tb" id="tb"></div>
+      <div class="tb legend" id="tb-legend"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 레포트 ══════════ -->
+  <section id="view-report" class="view">
+    <div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="m hand" style="font-size:22px">레포트</div>
+      <span class="small" id="rep-range" style="font-size:12px;color:var(--muted)"></span>
+      <div class="tabs" style="margin-left:auto">
+        <button id="rep-week" class="on" style="padding:5px 12px;font-size:12px">주간</button>
+        <button id="rep-month" style="padding:5px 12px;font-size:12px">월간</button>
+      </div>
+      <div class="nav" style="display:flex;gap:6px">
+        <button class="navbtn" id="rep-prev">‹</button>
+        <button class="navbtn" id="rep-next">›</button>
+      </div>
+    </div>
+    <div class="rep" id="rep-stats"></div>
+    <div class="rep2">
+      <div class="card">
+        <div class="card-head"><h3>행동별 시간</h3><span class="small" id="rep-catlabel">이번 주</span></div>
+        <div id="rep-cats"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>생산적 vs 낭비</h3><span class="small">기록한 시간 비율</span></div>
+        <div id="rep-split"></div>
+      </div>
+    </div>
+    <div class="rep2">
+      <div class="card">
+        <div class="card-head"><h3>요일별 기록</h3><span class="small">막대 = 기록 시간</span></div>
+        <div class="daybars" id="rep-days"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>이번 시간은 어땠나요</h3><span class="small">별점 분포</span></div>
+        <div id="rep-stars"></div>
+        <div class="note" id="rep-note"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><h3>시간대 분포</h3><span class="small">0시 → 23시</span></div>
+      <div class="hm" id="rep-hours"></div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" title="시간 기록">+</button>
+
+<!-- ══════════ 기록 모달 ══════════ -->
+<div class="modal" id="modal">
+  <div class="sheet">
+    <button class="close" id="rec-cancel" title="닫기">✕</button>
+    <h3 class="hand" id="rec-title">과제 기록</h3>
+
+    <div class="field">
+      <label>과제</label>
+      <select id="rec-act"></select>
+    </div>
+
+    <div class="row3">
+      <div class="field">
+        <label>날짜</label>
+        <input type="date" id="rec-date">
+      </div>
+      <div class="field">
+        <label>시작</label>
+        <input type="time" id="rec-start">
+      </div>
+      <div class="field">
+        <label>마감</label>
+        <input type="time" id="rec-end">
+      </div>
+    </div>
+
+    <div class="quick" id="rec-quick">
+      <button data-q="-30">−30</button><button data-q="-15">−15</button><button data-q="-5">−5</button>
+      <button data-q="now">지금</button>
+      <button data-q="+5">+5</button><button data-q="+15">+15</button><button data-q="+30">+30</button>
+    </div>
+
+    <div class="field">
+      <label>이 시간 평가 <span class="hint" style="display:inline">— 별점에 따라 금액이 달라져요</span></label>
+      <div class="starbtns" id="rec-stars"></div>
+      <div class="hint" id="rec-starhint"></div>
+    </div>
+
+    <div class="field">
+      <label>구매 후기 <span class="hint" style="display:inline">(선택)</span></label>
+      <textarea id="rec-memo" placeholder="이 시간을 사 본 느낌은 어땠나요?"></textarea>
+    </div>
+
+    <div class="value-preview" id="rec-value"></div>
+
+    <div class="sheet-actions">
+      <button class="btn danger hidden" id="rec-del">삭제</button>
+      <button class="btn primary" id="rec-save">기록</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 계정/설정 모달 ══════════ -->
+<div class="modal" id="settings">
+  <div class="sheet">
+    <button class="close" id="set-cancel" title="닫기">✕</button>
+    <h3 class="hand">나의 계정</h3>
+
+    <div class="field">
+      <label>이름</label>
+      <input type="text" id="set-name" placeholder="이름 또는 닉네임">
+    </div>
+
+    <div class="field">
+      <label>나의 시간가치 (1시간의 값)</label>
+      <div class="rate-box">
+        <div class="rate-tabs">
+          <button id="rate-calc" class="on">계산하기</button>
+          <button id="rate-direct">직접 입력</button>
+        </div>
+        <div id="rate-calc-body">
+          <div class="row2">
+            <div class="field" style="margin:8px 0 0">
+              <label>월 소득 (원)</label>
+              <input type="number" id="set-income" step="100000" min="0">
+            </div>
+            <div class="field" style="margin:8px 0 0">
+              <label>월 노동시간</label>
+              <input type="number" id="set-hours" step="1" min="0">
+            </div>
+          </div>
+          <div class="hint">계산하면 시간가치 <b id="rate-calc-result">—</b></div>
+        </div>
+        <div id="rate-direct-body" class="hidden">
+          <div class="field" style="margin:8px 0 0">
+            <label>시간가치 (원)</label>
+            <input type="number" id="set-rate" step="1000" min="0">
+          </div>
+          <div class="hint">노후에 내가 되고 싶은 시간의 값으로 정해도 좋아요.</div>
+        </div>
+        <div class="rate-now">지금 적용되는 시간가치 <b id="rate-now">—</b></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>글꼴</label>
+      <select id="set-font">
+        <option value="gaegu">손글씨 (Gaegu)</option>
+        <option value="system">깔끔하게 (기본)</option>
+      </select>
+    </div>
+
+    <div class="divider"></div>
+    <div class="fieldsline" style="justify-content:space-between">
+      <span>기록은 이 브라우저에 저장됩니다.</span>
+      <button class="btn danger" id="set-reset" style="padding:8px 12px">예시 데이터로 초기화</button>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn primary" id="set-save">저장</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=20261212a"></script>
+</body>
+</html>
