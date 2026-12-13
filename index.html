@@ -4,14 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>하루연금</title>
-<meta name="description" content="하루의 시간을 기록하면 노후 자산이 되는 장부. 시간기록·포트폴리오·타임박스·레포트.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="R 님 전용 비공개 장부입니다.">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FAF6EC">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=20261212a">
+<link rel="stylesheet" href="styles.css?v=20261213a">
 </head>
 <body class="font-gaegu">
 
+<!-- ── 비밀번호 잠금 화면 ─────────────────────────── -->
+<div class="lock" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-ico" aria-hidden="true">🔒</div>
+    <h1 class="hand" id="lockTitle">비공개 장부 · 비밀번호 설정</h1>
+    <p class="lock-sub" id="lockSub">R 님만 보는 장부예요. 처음 한 번, 쓸 비밀번호를 정해 주세요.</p>
+
+    <form id="lockForm" autocomplete="off" novalidate>
+      <label class="lock-field" id="curWrap" hidden>
+        <span>지금 쓰는 비밀번호</span>
+        <input id="curPw" type="password" autocomplete="current-password">
+      </label>
+      <label class="lock-field" id="pwWrap">
+        <span>비밀번호</span>
+        <input id="pwInput" type="password" autocomplete="new-password" placeholder="4자 이상">
+      </label>
+      <label class="lock-field" id="pwConfirmWrap">
+        <span>한 번 더 입력</span>
+        <input id="pwConfirm" type="password" autocomplete="new-password" placeholder="같은 비밀번호">
+      </label>
+
+      <label class="lock-keep" id="keepWrap">
+        <input type="checkbox" id="keepSession">
+        <span>이 브라우저에서는 다시 묻지 않기</span>
+      </label>
+
+      <p class="lock-error" id="lockError" role="alert" hidden></p>
+
+      <button class="lock-btn" id="lockSubmit" type="submit">설정하고 열기</button>
+
+      <p class="lock-foot">비밀번호는 이 기기에 해시로만 저장되고 밖으로 나가지 않아요.</p>
+      <button class="lock-link" id="forgotBtn" type="button" hidden>비밀번호를 잊으셨나요?</button>
+      <p class="lock-foot lock-help" id="forgotHelp" hidden>
+        브라우저 설정 → 이 사이트의 저장 데이터 삭제로 초기화할 수 있어요.<br>(장부 기록도 함께 지워집니다)
+      </p>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
 <header class="topbar">
   <div class="brand">
     <svg viewBox="0 0 48 48" fill="none" stroke="#1D1C19" stroke-width="2" stroke-linecap="round">
@@ -330,12 +372,25 @@
       <button class="btn danger" id="set-reset" style="padding:8px 12px">예시 데이터로 초기화</button>
     </div>
 
+    <div class="divider"></div>
+    <div class="field">
+      <label>비밀번호 잠금</label>
+      <div class="lock-mgmt">
+        <button class="btn" id="lock-now" type="button">지금 잠그기</button>
+        <button class="btn" id="lock-change" type="button">비밀번호 변경</button>
+        <button class="btn danger" id="lock-reset" type="button">비밀번호 초기화</button>
+      </div>
+      <div class="hint">잊었다면 브라우저 설정에서 이 사이트의 저장 데이터를 지워 초기화할 수 있어요. (장부 기록도 함께 지워집니다)</div>
+    </div>
+
     <div class="sheet-actions">
       <button class="btn primary" id="set-save">저장</button>
     </div>
   </div>
 </div>
+</div>
 
 <script src="app.js?v=20261212a"></script>
+<script src="lock.js?v=20261213a"></script>
 </body>
 </html>
