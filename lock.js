@@ -99,12 +99,12 @@
     var setup = mode === "setup";
     var change = mode === "change";
     $("#lockTitle").textContent = setup
-      ? "🔒 비공개 장부 · 비밀번호 설정"
-      : change ? "🔒 비밀번호 변경" : "🔒 비밀번호를 입력하세요";
+      ? "비밀번호 설정"
+      : change ? "비밀번호 변경" : "비밀번호를 입력하세요";
     $("#lockSub").textContent = setup
-      ? "R 님만 보는 장부예요. 처음 한 번, 쓸 비밀번호를 정해 주세요."
+      ? "하루연금 · R 님만 보는 장부예요. 처음 한 번, 쓸 비밀번호를 정해 주세요."
       : change ? "지금 쓰는 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요."
-      : "R 님 전용 하루연금이에요. 설정한 비밀번호를 입력해 주세요.";
+      : "하루연금 · R 님 전용 장부예요. 설정한 비밀번호를 입력해 주세요.";
     $("#curWrap").hidden = !change;
     $("#pwWrap").hidden = false;
     $("#pwConfirmWrap").hidden = !(setup || change);
