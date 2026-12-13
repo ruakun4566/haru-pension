@@ -362,7 +362,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .lock-ico{font-size:28px;line-height:1}
 .lock-link[hidden],.lock-error[hidden],.lock-help[hidden]{display:none !important}
 .lock-card h1{font-size:23px;font-weight:700;margin:8px 0 6px;letter-spacing:-.01em;word-break:keep-all}
-.lock-sub{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 20px}
+.lock-sub{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 20px;word-break:keep-all}
 #lockForm{text-align:left}
 .lock-field{display:block;margin-bottom:12px}
 .lock-field[hidden]{display:none}
@@ -385,7 +385,7 @@ html,body{overflow-x:hidden;max-width:100%}
   background:var(--ink);color:#FFFCF2;cursor:pointer;
 }
 .lock-btn:active{transform:translateY(1px)}
-.lock-foot{font-size:11.5px;color:var(--muted);line-height:1.6;margin:14px 0 0;text-align:center}
+.lock-foot{font-size:11.5px;color:var(--muted);line-height:1.6;margin:14px 0 0;text-align:center;word-break:keep-all}
 .lock-help{
   margin-top:8px;background:#FFF8EA;border:1px solid var(--line);border-radius:12px;
   padding:10px 12px;text-align:left;
