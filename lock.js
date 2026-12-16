@@ -233,9 +233,24 @@
     });
   }
 
+  function closeMenu() {
+    var menu = $("#lockMenu");
+    if (menu) menu.classList.remove("on");
+  }
+
   function wire() {
     var form = $("#lockForm");
     if (form) form.addEventListener("submit", submitPassword);
+
+    var menu = $("#lockMenu");
+    var menuBtn = $("#lockMenuBtn");
+    if (menu && menuBtn) {
+      menuBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        menu.classList.toggle("on");
+      });
+      document.addEventListener("click", closeMenu);
+    }
 
     var forgot = $("#forgotBtn");
     if (forgot) forgot.addEventListener("click", showRecover);
@@ -250,10 +265,10 @@
     if (open) open.addEventListener("click", function () { openApp(); });
 
     var manage = $("#lock-now");
-    if (manage) manage.addEventListener("click", function () { lock(); });
+    if (manage) manage.addEventListener("click", function () { closeMenu(); lock(); });
 
     var rec = $("#lock-recover");
-    if (rec) rec.addEventListener("click", function () { showRecover(); });
+    if (rec) rec.addEventListener("click", function () { closeMenu(); showRecover(); });
   }
 
   function lock() {
