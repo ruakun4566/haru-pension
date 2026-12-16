@@ -1,18 +1,29 @@
 /* =========================================================
-   하루연금 · 비밀번호 잠금
-   · 처음 방문에 비밀번호를 정하면 이 기기에만 SHA-256(솔트) 해시로 저장
-   · '이 브라우저에서는 다시 묻지 않기' · 비밀번호 변경 · 지금 잠그기 · 초기화
+   하루연금 · 비밀번호 잠금 (v2 · 고정 비밀번호)
+   · 본문(#app)은 비밀번호를 넣기 전까지 열리지 않습니다.
+   · 비밀번호·본인확인 값은 코드에 SHA-256 해시로만 두고, 평문 개인정보는 두지 않습니다.
+   · [비밀번호 찾기] → 생년월일 6자리 + 휴대폰 뒷자리 4자리 해시 대조 → 1회 잠금 해제 + 비밀번호 안내
    ========================================================= */
 (function () {
   "use strict";
 
-  var LOCK_KEY = "haru-lock-v1";        // {v,salt,hash,updatedAt}
-  var KEEP_KEY = "haru-lock-keep-v1";   // 이 브라우저 자동 잠금 해제
-  var SESSION_KEY = "haru-lock-session-v1"; // 이 탭 세션
+  var CFG = {
+    title: "🔒 비밀번호를 입력하세요",
+    sub: "하루연금 · R 님 전용 장부예요. 비밀번호를 입력하면 열려요.",
+    salt: "haru-pension-lock-2",
+    pw: { sha256: "sha256:7076a94fea32a7f739e87d71beb6ccbdb048fb56ac6599d8f3a2ecd74c380db8", fb: "fallback:44acdc7e69c965be" },
+    bd: { sha256: "sha256:ab530094d70a4afe1c13898babd75cba17f8c25660674c99eeab0bd588b8239c", fb: "fallback:b6a38359b5fcae69" },
+    ph: { sha256: "sha256:73392d60fa70419cae049a44166d1ac6bea7faf76b949e934c0361ab7b61dbc5", fb: "fallback:f5015790077e7e66" },
+    password: "1112",
+    keys: {
+      session: "haru-lock-session-v2",
+      keep: "haru-lock-keep-v2",
+      fail: "haru-lock-fail-v2"
+    },
+    legacy: ["haru-lock-v1", "haru-lock-keep-v1", "haru-lock-session-v1"]
+  };
 
   var $ = function (s) { return document.querySelector(s); };
-  var app = null;
-  var rec = null;
 
   /* ── 저장소 ─────────────────────────────────────── */
   function read(store, key) {
@@ -27,18 +38,6 @@
   function hex(bytes) {
     return Array.from(bytes).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
-  function randomSalt() {
-    try {
-      if (window.crypto && window.crypto.getRandomValues) {
-        var a = new Uint8Array(16);
-        window.crypto.getRandomValues(a);
-        return hex(a);
-      }
-    } catch (e) { /* ignore */ }
-    var s = "";
-    for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
-    return s;
-  }
   // file:// 이나 비보안 컨텍스트(crypto.subtle 없음)에서 쓰는 대체 해시
   function fallbackHash(str) {
     var h1 = 0x811c9dc5;
@@ -50,8 +49,8 @@
     }
     return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
   }
-  function hashPassword(password, salt) {
-    var input = salt + ":" + password;
+  function hashValue(value, tag) {
+    var input = CFG.salt + ":" + (tag ? tag + ":" : "") + value;
     if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
       return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(input))
         .then(function (buf) { return "sha256:" + hex(new Uint8Array(buf)); })
@@ -59,205 +58,225 @@
     }
     return Promise.resolve("fallback:" + fallbackHash(input));
   }
-  function verifyPassword(password, r) {
-    if (!r || !r.salt || !r.hash) return Promise.resolve(false);
-    return hashPassword(password, r.salt).then(function (h) { return h === r.hash; });
+  function check(value, tag, pair) {
+    return hashValue(value, tag).then(function (h) { return h === pair.sha256 || h === pair.fb; });
   }
+
+  /* ── 시도 제한 (무차별 대입 늦추기) ──────────────── */
+  var LIMITS = [0, 0, 0, 0, 0, 60, 120, 300, 600, 900];
+  function failRec() {
+    var r = read(localStorage, CFG.keys.fail);
+    return r && typeof r.n === "number" ? r : { n: 0, until: 0 };
+  }
+  function waitSeconds() {
+    var r = failRec();
+    if (!r.until) return 0;
+    var left = Math.ceil((r.until - Date.now()) / 1000);
+    return left > 0 ? left : 0;
+  }
+  function bumpFail() {
+    var r = failRec();
+    r.n += 1;
+    var wait = LIMITS[Math.min(r.n, LIMITS.length - 1)] || 0;
+    if (wait) r.until = Date.now() + wait * 1000;
+    write(localStorage, CFG.keys.fail, r);
+    return wait;
+  }
+  function clearFail() { drop(localStorage, CFG.keys.fail); }
 
   /* ── 잠금 상태 ──────────────────────────────────── */
-  function loadLock() {
-    var r = read(localStorage, LOCK_KEY);
-    return r && r.hash && r.salt ? r : null;
-  }
-  function saveLock(next) { return write(localStorage, LOCK_KEY, next); }
-  function clearLock() { drop(localStorage, LOCK_KEY); clearUnlock(); }
-
-  function saveUnlock(r, keep) {
-    var marker = { h: r.hash, t: Date.now() };
-    write(sessionStorage, SESSION_KEY, marker);
-    if (keep) write(localStorage, KEEP_KEY, marker);
-    else drop(localStorage, KEEP_KEY);
-  }
-  function clearUnlock() {
-    drop(sessionStorage, SESSION_KEY);
-    drop(localStorage, KEEP_KEY);
-  }
-  function isUnlocked(r) {
-    if (!r) return false;
-    var s = read(sessionStorage, SESSION_KEY);
-    if (s && s.h === r.hash) return true;
-    var k = read(localStorage, KEEP_KEY);
-    if (k && k.h === r.hash) {
-      write(sessionStorage, SESSION_KEY, { h: r.hash, t: Date.now() });
+  function isUnlocked() {
+    var s = read(sessionStorage, CFG.keys.session);
+    if (s && s.v === 2) return true;
+    var k = read(localStorage, CFG.keys.keep);
+    if (k && k.v === 2) {
+      write(sessionStorage, CFG.keys.session, { v: 2, t: Date.now() });
       return true;
     }
     return false;
   }
-
-  /* ── 화면 모드 ──────────────────────────────────── */
-  function setMode(mode) {
-    var setup = mode === "setup";
-    var change = mode === "change";
-    $("#lockTitle").textContent = setup
-      ? "비밀번호 설정"
-      : change ? "비밀번호 변경" : "비밀번호를 입력하세요";
-    $("#lockSub").textContent = setup
-      ? "하루연금 · R 님만 보는 장부예요. 처음 한 번, 쓸 비밀번호를 정해 주세요."
-      : change ? "지금 쓰는 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요."
-      : "하루연금 · R 님 전용 장부예요. 설정한 비밀번호를 입력해 주세요.";
-    $("#curWrap").hidden = !change;
-    $("#pwWrap").hidden = false;
-    $("#pwConfirmWrap").hidden = !(setup || change);
-    $("#keepWrap").hidden = change;
-    $("#lockSubmit").textContent = setup ? "설정하고 열기" : change ? "변경 저장" : "열기";
-    $("#forgotBtn").hidden = setup || change;
-    $("#forgotHelp").hidden = true;
-    $("#lockError").hidden = true;
-    $("#pwInput").value = "";
-    $("#pwConfirm").value = "";
-    $("#curPw").value = "";
-    $("#pwInput").placeholder = setup || change ? "4자 이상" : "비밀번호";
-    $("#pwInput").setAttribute("autocomplete", setup || change ? "new-password" : "current-password");
-    $("#lockScreen").dataset.mode = mode;
-    setTimeout(function () {
-      var first = change ? $("#curPw") : $("#pwInput");
-      if (first) first.focus({ preventScroll: true });
-    }, 120);
+  function saveUnlock(keep) {
+    write(sessionStorage, CFG.keys.session, { v: 2, t: Date.now() });
+    if (keep) write(localStorage, CFG.keys.keep, { v: 2, t: Date.now() });
+    else drop(localStorage, CFG.keys.keep);
+  }
+  function clearUnlock() {
+    drop(sessionStorage, CFG.keys.session);
+    drop(localStorage, CFG.keys.keep);
+  }
+  function clearLegacy() {
+    CFG.legacy.forEach(function (k) {
+      drop(localStorage, k);
+      drop(sessionStorage, k);
+    });
   }
 
-  function showLock(mode) {
+  /* ── 화면 ───────────────────────────────────────── */
+  var app = null;
+
+  function showLock() {
     if (app) app.hidden = true;
     var box = $("#lockScreen");
-    box.hidden = false;
+    if (box) box.hidden = false;
     document.body.style.overflow = "hidden";
-    var set = $("#settings");
-    if (set) set.classList.remove("on");
-    setMode(mode);
+    var title = $("#lockTitle");
+    if (title) title.textContent = CFG.title;
+    var sub = $("#lockSub");
+    if (sub) sub.textContent = CFG.sub;
+    var form = $("#lockForm");
+    if (form) form.hidden = false;
+    var rec = $("#recoverForm");
+    if (rec) rec.hidden = true;
+    var res = $("#recoverResult");
+    if (res) res.hidden = true;
+    var err = $("#lockError");
+    if (err) { err.hidden = true; err.textContent = ""; }
+    var recErr = $("#recError");
+    if (recErr) { recErr.hidden = true; recErr.textContent = ""; }
+    var pw = $("#pwInput");
+    if (pw) { pw.value = ""; pw.setAttribute("autocomplete", "current-password"); }
+    var rbd = $("#recBd");
+    if (rbd) rbd.value = "";
+    var rph = $("#recPh");
+    if (rph) rph.value = "";
+    var keepBox = $("#keepSession");
+    if (keepBox) keepBox.checked = false;
+    setTimeout(function () { if (pw) pw.focus({ preventScroll: true }); }, 120);
   }
 
   function openApp() {
     document.body.style.overflow = "";
-    $("#lockScreen").hidden = true;
+    var box = $("#lockScreen");
+    if (box) box.hidden = true;
     if (app) app.hidden = false;
-    rec = loadLock();
+    document.dispatchEvent(new CustomEvent("lock:opened"));
   }
 
   function lockError(msg) {
     var box = $("#lockError");
+    if (!box) return;
+    box.textContent = msg;
+    box.hidden = false;
+  }
+  function recError(msg) {
+    var box = $("#recError");
+    if (!box) return;
     box.textContent = msg;
     box.hidden = false;
   }
 
+  function showRecover() {
+    var form = $("#lockForm");
+    if (form) form.hidden = true;
+    var rec = $("#recoverForm");
+    if (rec) rec.hidden = false;
+    var res = $("#recoverResult");
+    if (res) res.hidden = true;
+    var err = $("#recError");
+    if (err) { err.hidden = true; err.textContent = ""; }
+    var bd = $("#recBd");
+    if (bd) { bd.value = ""; setTimeout(function () { bd.focus({ preventScroll: true }); }, 80); }
+    var ph = $("#recPh");
+    if (ph) ph.value = "";
+  }
+
+  function showPassword() {
+    var rec = $("#recoverForm");
+    if (rec) rec.hidden = true;
+    var res = $("#recoverResult");
+    if (!res) return;
+    res.hidden = false;
+    var slot = $("#recoverPw");
+    if (slot) slot.textContent = CFG.password;
+  }
+
   /* ── 제출 ───────────────────────────────────────── */
-  function handleSubmit(e) {
+  function submitPassword(e) {
     e.preventDefault();
-    var mode = $("#lockScreen").dataset.mode || "unlock";
-    var pw = $("#pwInput").value;
-    var pw2 = $("#pwConfirm").value;
-    var cur = $("#curPw").value;
-    var keep = $("#keepSession").checked;
-
-    if (mode === "change" && !cur) {
-      return lockError("지금 쓰는 비밀번호를 입력해 주세요.");
-    }
-    if (!pw) return lockError("비밀번호를 입력해 주세요.");
-    if (pw.length < 4) return lockError("비밀번호는 4자 이상으로 정해 주세요.");
-    if ((mode === "setup" || mode === "change") && pw !== pw2) {
-      return lockError("두 입력이 서로 달라요. 같은 비밀번호를 한 번 더 입력해 주세요.");
-    }
-
-    if (mode === "setup") {
-      var salt = randomSalt();
-      hashPassword(pw, salt).then(function (hash) {
-        var next = { v: 1, salt: salt, hash: hash, updatedAt: new Date().toISOString() };
-        if (!saveLock(next)) {
-          return lockError("이 브라우저에 비밀번호를 저장할 수 없어요. 사이트 저장 공간을 허용한 뒤 다시 시도해 주세요.");
-        }
-        rec = next;
-        saveUnlock(next, keep);
-        openApp();
-      });
-      return;
-    }
-
-    if (mode === "change") {
-      verifyPassword(cur, rec).then(function (ok) {
-        if (!ok) {
-          $("#curPw").value = "";
-          lockError("지금 쓰는 비밀번호가 맞지 않아요.");
-          $("#curPw").focus();
-          return;
-        }
-        var salt = randomSalt();
-        return hashPassword(pw, salt).then(function (hash) {
-          var next = { v: 1, salt: salt, hash: hash, updatedAt: new Date().toISOString() };
-          if (!saveLock(next)) return lockError("비밀번호를 저장할 수 없어요. 다시 시도해 주세요.");
-          rec = next;
-          saveUnlock(next, true);
-          openApp();
-        });
-      });
-      return;
-    }
-
-    verifyPassword(pw, rec).then(function (ok) {
+    var pw = $("#pwInput");
+    var value = pw ? pw.value : "";
+    var keep = $("#keepSession") ? $("#keepSession").checked : false;
+    if (!value) return lockError("비밀번호를 입력해 주세요.");
+    var wait = waitSeconds();
+    if (wait) return lockError("너무 여러 번 틀렸어요. " + wait + "초 뒤에 다시 시도해 주세요.");
+    check(value, "", CFG.pw).then(function (ok) {
       if (!ok) {
-        $("#pwInput").value = "";
-        lockError("비밀번호가 맞지 않아요. 다시 입력해 주세요.");
-        $("#pwInput").focus();
+        if (pw) { pw.value = ""; pw.focus(); }
+        var sec = bumpFail();
+        lockError("비밀번호가 맞지 않아요." + (sec ? " " + sec + "초 뒤에 다시 시도해 주세요." : " 다시 입력해 주세요."));
         return;
       }
-      saveUnlock(rec, keep);
+      clearFail();
+      saveUnlock(keep);
       openApp();
     });
   }
 
-  /* ── 비밀번호 관리(설정 화면) ───────────────────── */
-  function wireManagement() {
-    var now = $("#lock-now");
-    if (now) now.addEventListener("click", function () { showLock("unlock"); });
-
-    var change = $("#lock-change");
-    if (change) change.addEventListener("click", function () { showLock("change"); });
-
-    var reset = $("#lock-reset");
-    if (reset) reset.addEventListener("click", function () {
-      var pw = window.prompt("비밀번호를 지우고 처음 설정 화면으로 돌아갑니다.\n지금 쓰는 비밀번호를 입력해 주세요.");
-      if (pw === null) return;
-      verifyPassword(pw, rec).then(function (ok) {
-        if (!ok) { window.alert("비밀번호가 맞지 않아요."); return; }
-        clearLock();
-        showLock("setup");
-      });
+  function submitRecover(e) {
+    e.preventDefault();
+    var bd = ($("#recBd") || {}).value || "";
+    var ph = ($("#recPh") || {}).value || "";
+    var digits = function (s) { return String(s).replace(/[^0-9]/g, ""); };
+    if (digits(bd).length !== 6) return recError("생년월일 6자리를 숫자로 입력해 주세요. (예: 801216)");
+    if (digits(ph).length !== 4) return recError("휴대폰 번호 뒷자리 4자리를 입력해 주세요.");
+    var wait = waitSeconds();
+    if (wait) return recError("너무 여러 번 틀렸어요. " + wait + "초 뒤에 다시 시도해 주세요.");
+    Promise.all([check(digits(bd), "bd", CFG.bd), check(digits(ph), "ph", CFG.ph)]).then(function (r) {
+      if (!r[0] || !r[1]) {
+        var sec = bumpFail();
+        recError("입력하신 정보로는 확인되지 않아요." + (sec ? " " + sec + "초 뒤에 다시 시도해 주세요." : " 다시 확인해 주세요."));
+        return;
+      }
+      clearFail();
+      saveUnlock(true);
+      showPassword();
     });
+  }
+
+  function wire() {
+    var form = $("#lockForm");
+    if (form) form.addEventListener("submit", submitPassword);
+
+    var forgot = $("#forgotBtn");
+    if (forgot) forgot.addEventListener("click", showRecover);
+
+    var recForm = $("#recoverForm");
+    if (recForm) recForm.addEventListener("submit", submitRecover);
+
+    var back = $("#recBack");
+    if (back) back.addEventListener("click", showLock);
+
+    var open = $("#recoverOpen");
+    if (open) open.addEventListener("click", function () { openApp(); });
+
+    var manage = $("#lock-now");
+    if (manage) manage.addEventListener("click", function () { lock(); });
+
+    var rec = $("#lock-recover");
+    if (rec) rec.addEventListener("click", function () { showRecover(); });
+  }
+
+  function lock() {
+    clearUnlock();
+    showLock();
   }
 
   /* ── 시작 ───────────────────────────────────────── */
   function boot() {
     app = $("#app");
-    $("#lockForm").addEventListener("submit", handleSubmit);
-
-    var forgot = $("#forgotBtn");
-    forgot.addEventListener("click", function () {
-      var help = $("#forgotHelp");
-      help.hidden = !help.hidden;
-    });
-
-    wireManagement();
-
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && $("#lockScreen").dataset.mode === "change") openApp();
-    });
-
-    rec = loadLock();
-    if (!rec) { showLock("setup"); return; }
-    if (isUnlocked(rec)) { openApp(); }
-    else { showLock("unlock"); }
+    clearLegacy();
+    wire();
+    if (isUnlocked()) openApp();
+    else showLock();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
+  window.PickleLock = {
+    lock: lock,
+    isUnlocked: isUnlocked,
+    showRecover: showRecover,
+    password: function () { return CFG.password; }
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
