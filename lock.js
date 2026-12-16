@@ -113,8 +113,10 @@
 
   /* ── 화면 ───────────────────────────────────────── */
   var app = null;
+  var overlayFromSettings = false;
 
   function showLock() {
+    overlayFromSettings = false;
     if (app) app.hidden = true;
     var box = $("#lockScreen");
     if (box) box.hidden = false;
@@ -163,6 +165,24 @@
     if (!box) return;
     box.textContent = msg;
     box.hidden = false;
+  }
+
+  // 설정 화면에서 "비밀번호 찾기" → 잠금 오버레이 위에 분실 인증만 띄웁니다(세션은 유지)
+  function openRecoverOnly() {
+    overlayFromSettings = true;
+    var box = $("#lockScreen");
+    if (box) box.hidden = false;
+    document.body.style.overflow = "hidden";
+    closeMenu();
+    showRecover();
+  }
+
+  function closeOverlay() {
+    overlayFromSettings = false;
+    var box = $("#lockScreen");
+    if (box) box.hidden = true;
+    document.body.style.overflow = "";
+    if (app) app.hidden = false;
   }
 
   function showRecover() {
@@ -259,16 +279,19 @@
     if (recForm) recForm.addEventListener("submit", submitRecover);
 
     var back = $("#recBack");
-    if (back) back.addEventListener("click", showLock);
+    if (back) back.addEventListener("click", function () {
+      if (overlayFromSettings) closeOverlay();
+      else showLock();
+    });
 
     var open = $("#recoverOpen");
-    if (open) open.addEventListener("click", function () { openApp(); });
+    if (open) open.addEventListener("click", function () { overlayFromSettings = false; openApp(); });
 
     var manage = $("#lock-now");
     if (manage) manage.addEventListener("click", function () { closeMenu(); lock(); });
 
     var rec = $("#lock-recover");
-    if (rec) rec.addEventListener("click", function () { closeMenu(); showRecover(); });
+    if (rec) rec.addEventListener("click", function () { openRecoverOnly(); });
   }
 
   function lock() {
